@@ -1,0 +1,222 @@
+// ARNS Travels - Database Schema (Prisma ORM - PostgreSQL Supabase DB)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  fullName     String
+  email        String     @unique
+  phone        String     @unique
+  passwordHash String
+  role         String     @default("PASSENGER") // PASSENGER | ADMIN | SUPER_ADMIN
+  status       String     @default("ACTIVE")    // ACTIVE | INACTIVE
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  bookings     Booking[]
+  seatLocks    SeatLock[]
+
+  @@map("users")
+}
+
+model Driver {
+  id            String   @id @default(uuid())
+  fullName      String
+  phone         String
+  licenseNumber String   @unique
+  status        String   @default("ACTIVE") // ACTIVE | ON_TRIP | INACTIVE
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  trips         Trip[]
+
+  @@map("drivers")
+}
+
+model Cleaner {
+  id         String   @id @default(uuid())
+  fullName   String
+  phone      String
+  employeeId String   @unique
+  status     String   @default("ACTIVE") // ACTIVE | ON_TRIP | INACTIVE
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  trips      Trip[]
+
+  @@map("cleaners")
+}
+
+model Bus {
+  id                 String   @id @default(uuid())
+  busNumber          String   @unique
+  registrationNumber String   @unique
+  busType            String   // SEATER | SLEEPER | AC_SEATER | AC_SLEEPER | LUXURY_MULTI_AXLE
+  totalCapacity      Int
+  layoutConfig       String   // JSON layout configuration string
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  seats              Seat[]
+  trips              Trip[]
+
+  @@map("buses")
+}
+
+model Seat {
+  id              String   @id @default(uuid())
+  busId           String
+  seatNumber      String
+  deck            String   @default("LOWER") // LOWER | UPPER
+  seatType        String   @default("WINDOW") // WINDOW | AISLE | SINGLE_SLEEPER | DOUBLE_SLEEPER
+  priceMultiplier Float    @default(1.00)
+
+  bus             Bus                @relation(fields: [busId], references: [id], onDelete: Cascade)
+  passengers      BookingPassenger[]
+  seatLocks       SeatLock[]
+
+  @@unique([busId, seatNumber])
+  @@map("seats")
+}
+
+model Route {
+  id                       String   @id @default(uuid())
+  sourceCity               String
+  destinationCity          String
+  distanceKm               Float
+  estimatedDurationMinutes Int
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  boardingPoints           BoardingPoint[]
+  droppingPoints           DroppingPoint[]
+  trips                    Trip[]
+
+  @@unique([sourceCity, destinationCity])
+  @@map("routes")
+}
+
+model BoardingPoint {
+  id                     String   @id @default(uuid())
+  routeId                String
+  stopName               String
+  landmark               String?
+  departureOffsetMinutes Int      @default(0)
+
+  route                  Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  bookings               Booking[]
+
+  @@map("boarding_points")
+}
+
+model DroppingPoint {
+  id                   String   @id @default(uuid())
+  routeId              String
+  stopName             String
+  landmark             String?
+  arrivalOffsetMinutes Int      @default(0)
+
+  route                Route     @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  bookings             Booking[]
+
+  @@map("dropping_points")
+}
+
+model Trip {
+  id              String   @id @default(uuid())
+  busId           String
+  routeId         String
+  driverId        String
+  cleanerId       String
+  departureTime   DateTime
+  arrivalTime     DateTime
+  durationMinutes Int
+  basePrice       Float
+  status          String   @default("SCHEDULED") // SCHEDULED | ON_GOING | COMPLETED | CANCELLED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  bus             Bus        @relation(fields: [busId], references: [id])
+  route           Route      @relation(fields: [routeId], references: [id])
+  driver          Driver     @relation(fields: [driverId], references: [id])
+  cleaner         Cleaner    @relation(fields: [cleanerId], references: [id])
+
+  seatLocks       SeatLock[]
+  bookings        Booking[]
+
+  @@map("trips")
+}
+
+model SeatLock {
+  id        String   @id @default(uuid())
+  tripId    String
+  seatId    String
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  seat      Seat     @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, seatId])
+  @@map("seat_locks")
+}
+
+model Booking {
+  id              String   @id @default(uuid())
+  pnr             String   @unique
+  userId          String
+  tripId          String
+  boardingPointId String
+  droppingPointId String
+  totalAmount     Float
+  bookingStatus   String   @default("CONFIRMED") // CONFIRMED | CANCELLED | EXPIRED
+  paymentStatus   String   @default("MOCK_PAID") // MOCK_PAID | PENDING | REFUNDED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id])
+  trip            Trip             @relation(fields: [tripId], references: [id])
+  boardingPoint   BoardingPoint    @relation(fields: [boardingPointId], references: [id])
+  droppingPoint   DroppingPoint    @relation(fields: [droppingPointId], references: [id])
+  passengers      BookingPassenger[]
+  payment         Payment?
+
+  @@map("bookings")
+}
+
+model BookingPassenger {
+  id            String   @id @default(uuid())
+  bookingId     String
+  seatId        String
+  passengerName String
+  age           Int
+  gender        String   // MALE | FEMALE | OTHER
+
+  booking       Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat          Seat     @relation(fields: [seatId], references: [id])
+
+  @@map("booking_passengers")
+}
+
+model Payment {
+  id                String   @id @default(uuid())
+  bookingId         String   @unique
+  amount            Float
+  mockTransactionId String   @unique
+  status            String   @default("MOCK_PAID") // MOCK_PAID | PENDING | REFUNDED
+  timestamp         DateTime @default(now())
+
+  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
