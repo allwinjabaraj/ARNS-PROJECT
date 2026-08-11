@@ -14,7 +14,10 @@ export class BusRepository {
   async getBusById(id: string) {
     return prisma.bus.findUnique({
       where: { id },
-      include: { seats: true },
+      include: {
+        seats: true,
+        _count: { select: { trips: true } },
+      },
     });
   }
 

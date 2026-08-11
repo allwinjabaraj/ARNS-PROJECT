@@ -32,7 +32,7 @@ export class StaffService {
 
   async deleteDriver(id: string) {
     const driver = await this.getDriverById(id);
-    if ((driver as any)._count?.trips > 0) {
+    if (driver._count?.trips > 0) {
       throw new Error('Cannot delete driver assigned to active or scheduled trips');
     }
     return staffRepository.deleteDriver(id);
@@ -68,7 +68,7 @@ export class StaffService {
 
   async deleteCleaner(id: string) {
     const cleaner = await this.getCleanerById(id);
-    if ((cleaner as any)._count?.trips > 0) {
+    if (cleaner._count?.trips > 0) {
       throw new Error('Cannot delete cleaner assigned to active or scheduled trips');
     }
     return staffRepository.deleteCleaner(id);

@@ -9,11 +9,11 @@ const router = Router();
 router.use(authenticateToken);
 
 router.put('/profile', validateRequest(updateProfileSchema), (req, res, next) =>
-  passengerController.updateProfile(req as any, res, next)
+  passengerController.updateProfile(req, res, next)
 );
 
 router.post('/bookings/:bookingId/cancel', (req, res, next) =>
-  passengerController.cancelBooking(req as any, res, next)
+  passengerController.cancelBooking(req, res, next)
 );
 
 export default router;

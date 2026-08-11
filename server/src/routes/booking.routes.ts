@@ -10,15 +10,15 @@ const router = Router();
 router.use(authenticateToken);
 
 router.post('/checkout', validateRequest(createBookingSchema), (req, res, next) =>
-  bookingController.checkout(req as any, res, next)
+  bookingController.checkout(req, res, next)
 );
 
 router.get('/my-bookings', (req, res, next) =>
-  bookingController.getMyBookings(req as any, res, next)
+  bookingController.getMyBookings(req, res, next)
 );
 
 router.get('/:pnr', (req, res, next) =>
-  bookingController.getTicket(req as any, res, next)
+  bookingController.getTicket(req, res, next)
 );
 
 export default router;

@@ -10,7 +10,10 @@ export class StaffRepository {
   }
 
   async getDriverById(id: string) {
-    return prisma.driver.findUnique({ where: { id } });
+    return prisma.driver.findUnique({
+      where: { id },
+      include: { _count: { select: { trips: true } } },
+    });
   }
 
   async getDriverByLicense(licenseNumber: string) {
@@ -38,7 +41,10 @@ export class StaffRepository {
   }
 
   async getCleanerById(id: string) {
-    return prisma.cleaner.findUnique({ where: { id } });
+    return prisma.cleaner.findUnique({
+      where: { id },
+      include: { _count: { select: { trips: true } } },
+    });
   }
 
   async getCleanerByEmployeeId(employeeId: string) {

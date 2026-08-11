@@ -44,7 +44,7 @@ export class TrackingService {
     const arrTime = new Date(trip.arrivalTime);
     const totalDurationMs = arrTime.getTime() - depTime.getTime();
 
-    let computedStatus: 'SCHEDULED' | 'ON_GOING' | 'COMPLETED' | 'CANCELLED' = trip.status as any;
+    let computedStatus: 'SCHEDULED' | 'ON_GOING' | 'COMPLETED' | 'CANCELLED' = trip.status as 'SCHEDULED' | 'ON_GOING' | 'COMPLETED' | 'CANCELLED';
     let progressPercentage = 0;
     let currentCheckpoint = 'Origin Terminal';
     let nextCheckpoint = trip.route.boardingPoints[0]?.stopName || 'Highway Route';

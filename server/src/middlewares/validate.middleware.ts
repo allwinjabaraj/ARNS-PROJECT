@@ -8,7 +8,7 @@ export const validateRequest = (schema: ZodSchema, target: 'body' | 'query' = 'b
       const dataToValidate = req.method === 'GET' || target === 'query' ? req.query : req.body;
       const parsed = schema.parse(dataToValidate);
       if (req.method === 'GET' || target === 'query') {
-        req.query = parsed as any;
+        req.query = parsed;
       } else {
         req.body = parsed;
       }

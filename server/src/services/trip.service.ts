@@ -81,7 +81,7 @@ export class TripService {
 
   async deleteTrip(id: string) {
     const trip = await this.getTripById(id);
-    if ((trip as any).bookings?.length > 0) {
+    if (trip.bookings?.length > 0) {
       throw new Error('Cannot delete trip with active passenger bookings');
     }
     return tripRepository.deleteTrip(id);

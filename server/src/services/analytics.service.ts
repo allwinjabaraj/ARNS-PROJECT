@@ -23,14 +23,14 @@ export class AnalyticsService {
       _count: { id: true },
     });
 
-    const statusMap = {
+    const statusMap: Record<string, number> = {
       SCHEDULED: 0,
       ON_GOING: 0,
       COMPLETED: 0,
       CANCELLED: 0,
     };
     tripStatusCounts.forEach((item) => {
-      (statusMap as any)[item.status] = item._count.id;
+      statusMap[item.status] = item._count.id;
     });
 
     // 4. Overall Seat Occupancy Percentage across all scheduled & completed trips

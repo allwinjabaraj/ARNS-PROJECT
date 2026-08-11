@@ -32,7 +32,7 @@ export class BusService {
 
   async deleteBus(id: string) {
     const bus = await this.getBusById(id);
-    if ((bus as any)._count?.trips > 0) {
+    if (bus._count?.trips > 0) {
       throw new Error('Cannot delete bus assigned to active or scheduled trips');
     }
     return busRepository.deleteBus(id);

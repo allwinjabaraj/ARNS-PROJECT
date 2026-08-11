@@ -11,7 +11,7 @@ router.get('/search', validateRequest(searchTripsSchema), (req, res, next) =>
 );
 
 router.get('/:id/seats', optionalAuthenticateToken, (req, res, next) =>
-  tripPublicController.getSeatMap(req as any, res, next)
+  tripPublicController.getSeatMap(req, res, next)
 );
 
 router.get('/:id/tracking', (req, res, next) =>

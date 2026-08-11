@@ -4,11 +4,13 @@ import { lockService } from '../services/lock.service.js';
 import { trackingService } from '../services/tracking.service.js';
 import { sendSuccess } from '../utils/response.utils.js';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware.js';
+import { SearchTripsInput } from '../models/trip.schema.js';
 
 export class TripPublicController {
   async searchTrips(req: Request, res: Response, next: NextFunction) {
     try {
-      const trips = await tripSearchService.searchScheduledTrips(req.query as any);
+      const queryData = req.query as unknown as SearchTripsInput;
+      const trips = await tripSearchService.searchScheduledTrips(queryData);
       sendSuccess(res, 'Matching trips retrieved', trips);
     } catch (error) {
       next(error);

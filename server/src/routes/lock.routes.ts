@@ -10,11 +10,11 @@ const router = Router();
 router.use(authenticateToken);
 
 router.post('/hold', validateRequest(holdSeatsSchema), (req, res, next) =>
-  lockController.holdSeats(req as any, res, next)
+  lockController.holdSeats(req, res, next)
 );
 
 router.post('/release', validateRequest(releaseSeatsSchema), (req, res, next) =>
-  lockController.releaseSeats(req as any, res, next)
+  lockController.releaseSeats(req, res, next)
 );
 
 export default router;
