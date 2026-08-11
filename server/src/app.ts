@@ -7,15 +7,23 @@ import { errorHandler } from './middlewares/error.middleware.js';
 
 const app = express();
 
+// Extract configured client origins (supporting comma-separated origins and trailing-slash normalization)
+const configuredOrigins = (envConfig.clientUrl || '')
+  .split(',')
+  .map((url) => url.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
 const allowedOrigins = Array.from(
   new Set([
-    envConfig.clientUrl,
+    ...configuredOrigins,
+    'https://arns-project.vercel.app',
+    'https://arns-travels.vercel.app',
     'http://localhost:5173',
     'http://localhost:3000',
     'http://127.0.0.1:5173',
     'http://127.0.0.1:3000',
   ])
-).filter(Boolean);
+);
 
 // Middlewares
 app.use(
@@ -26,7 +34,9 @@ app.use(
         return callback(null, true);
       }
 
-      if (allowedOrigins.includes(origin)) {
+      const normalizedOrigin = origin.replace(/\/$/, '');
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
         return callback(null, true);
       }
 
