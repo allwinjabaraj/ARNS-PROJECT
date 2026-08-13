@@ -6,10 +6,12 @@ import { BusManagement } from '../components/admin/BusManagement';
 import { RouteManagement } from '../components/admin/RouteManagement';
 import { TripManagement } from '../components/admin/TripManagement';
 import { AdminAnalyticsView } from '../components/admin/AdminAnalyticsView';
+import { AdminTravelHistoryView } from '../components/admin/AdminTravelHistoryView';
+import { BusLayoutDesigner } from '../components/admin/BusLayoutDesigner';
 import { AdminManagementView } from '../components/admin/AdminManagementView';
-import { UserCheck, Sparkles, Bus, Navigation, Calendar, PieChart, ShieldCheck } from 'lucide-react';
+import { UserCheck, Sparkles, Bus, Navigation, Calendar, PieChart, ShieldCheck, History, Layout } from 'lucide-react';
 
-type AdminTab = 'analytics' | 'trips' | 'buses' | 'routes' | 'drivers' | 'cleaners' | 'admin-users';
+type AdminTab = 'analytics' | 'history' | 'layout-designer' | 'trips' | 'buses' | 'routes' | 'drivers' | 'cleaners' | 'admin-users';
 
 export const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -28,7 +30,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
         <h2 style={{ fontSize: '2.2rem', fontWeight: 800 }}>Fleet & Operational Management</h2>
         <p style={{ color: 'var(--color-text-muted)', fontSize: '1rem', marginTop: 4 }}>
-          Manage drivers, cleaners, bus fleets, route stops, schedule trip departures, and review revenue analytics.
+          Manage drivers, cleaners, bus fleets, seat layouts, route stops, schedule trip departures, inspect travel history, and review revenue analytics.
         </p>
       </div>
 
@@ -46,10 +48,49 @@ export const AdminDashboard: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            border: '1px solid var(--color-surface-border)'
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
           }}
         >
           <PieChart size={18} /> Analytics & Metrics
+        </button>
+
+        <button
+          onClick={() => setActiveTab('history')}
+          style={{
+            padding: '12px 20px',
+            borderRadius: 12,
+            background: activeTab === 'history' ? 'var(--color-primary)' : 'var(--color-surface)',
+            color: '#ffffff',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
+          }}
+        >
+          <History size={18} color="#38bdf8" /> Travel History
+        </button>
+
+        <button
+          onClick={() => setActiveTab('layout-designer')}
+          style={{
+            padding: '12px 20px',
+            borderRadius: 12,
+            background: activeTab === 'layout-designer' ? 'var(--color-primary)' : 'var(--color-surface)',
+            color: '#ffffff',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
+          }}
+        >
+          <Layout size={18} color="#c4b5fd" /> Bus Layout Designer
         </button>
 
         <button
@@ -64,7 +105,8 @@ export const AdminDashboard: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            border: '1px solid var(--color-surface-border)'
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
           }}
         >
           <Calendar size={18} /> Trip Scheduler
@@ -82,7 +124,8 @@ export const AdminDashboard: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            border: '1px solid var(--color-surface-border)'
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
           }}
         >
           <Bus size={18} /> Bus Fleet
@@ -100,7 +143,8 @@ export const AdminDashboard: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            border: '1px solid var(--color-surface-border)'
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
           }}
         >
           <Navigation size={18} /> Routes & Stops
@@ -118,7 +162,8 @@ export const AdminDashboard: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            border: '1px solid var(--color-surface-border)'
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
           }}
         >
           <UserCheck size={18} /> Drivers
@@ -136,13 +181,13 @@ export const AdminDashboard: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            border: '1px solid var(--color-surface-border)'
+            border: '1px solid var(--color-surface-border)',
+            cursor: 'pointer',
           }}
         >
           <UserCheck size={18} color="#10b981" /> Cleaners
         </button>
 
-        {/* Super Admin ONLY Management Tab */}
         {isSuperAdmin && (
           <button
             onClick={() => setActiveTab('admin-users')}
@@ -156,7 +201,8 @@ export const AdminDashboard: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               gap: 8,
-              border: '1px solid rgba(139, 92, 246, 0.4)'
+              border: '1px solid rgba(139, 92, 246, 0.4)',
+              cursor: 'pointer',
             }}
           >
             <ShieldCheck size={18} color="#ffffff" /> Admin Management
@@ -167,6 +213,15 @@ export const AdminDashboard: React.FC = () => {
       {/* Active Tab View */}
       <div>
         {activeTab === 'analytics' && <AdminAnalyticsView />}
+        {activeTab === 'history' && <AdminTravelHistoryView />}
+        {activeTab === 'layout-designer' && (
+          <BusLayoutDesigner
+            onSaveLayout={(layout) => {
+              alert(`Layout template "${layout.layoutName}" created successfully with ${layout.cells.filter(c => c.type === 'SEAT').length} seats.`);
+              setActiveTab('buses');
+            }}
+          />
+        )}
         {activeTab === 'trips' && <TripManagement />}
         {activeTab === 'buses' && <BusManagement />}
         {activeTab === 'routes' && <RouteManagement />}

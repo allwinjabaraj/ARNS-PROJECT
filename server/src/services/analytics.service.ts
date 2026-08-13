@@ -1,65 +1,129 @@
 import { prisma } from '../config/prisma.config.js';
+import { getCurrentDate, getTripLifecycleStatus } from '../utils/time.utils.js';
 
 export class AnalyticsService {
   /**
-   * Aggregate real-time database metrics for Admin Dashboard
+   * Aggregate comprehensive real-time production analytics for Admin Dashboard
    */
   async getAdminAnalytics() {
-    // 1. Total confirmed bookings count
+    const now = getCurrentDate();
+    const todayStart = new Date(new Date().setHours(0, 0, 0, 0));
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    // 1. Booking counts & Time-window breakdowns
     const totalBookingsCount = await prisma.booking.count({
       where: { bookingStatus: 'CONFIRMED' },
     });
 
-    // 2. Total revenue sum from confirmed bookings
+    const todayBookingsCount = await prisma.booking.count({
+      where: { bookingStatus: 'CONFIRMED', createdAt: { gte: todayStart } },
+    });
+
+    const weeklyBookingsCount = await prisma.booking.count({
+      where: { bookingStatus: 'CONFIRMED', createdAt: { gte: weekAgo } },
+    });
+
+    const monthlyBookingsCount = await prisma.booking.count({
+      where: { bookingStatus: 'CONFIRMED', createdAt: { gte: monthAgo } },
+    });
+
+    // 2. Revenue Breakdown
     const totalRevenueSum = await prisma.booking.aggregate({
       where: { bookingStatus: 'CONFIRMED' },
       _sum: { totalAmount: true },
     });
     const totalRevenue = Number(totalRevenueSum._sum.totalAmount || 0);
 
-    // 3. Trips status breakdown
-    const tripStatusCounts = await prisma.trip.groupBy({
-      by: ['status'],
-      _count: { id: true },
+    const todayRevenueSum = await prisma.booking.aggregate({
+      where: { bookingStatus: 'CONFIRMED', createdAt: { gte: todayStart } },
+      _sum: { totalAmount: true },
     });
+    const todayRevenue = Number(todayRevenueSum._sum.totalAmount || 0);
 
-    const statusMap: Record<string, number> = {
-      SCHEDULED: 0,
-      ON_GOING: 0,
-      COMPLETED: 0,
-      CANCELLED: 0,
-    };
-    tripStatusCounts.forEach((item) => {
-      statusMap[item.status] = item._count.id;
+    const weeklyRevenueSum = await prisma.booking.aggregate({
+      where: { bookingStatus: 'CONFIRMED', createdAt: { gte: weekAgo } },
+      _sum: { totalAmount: true },
     });
+    const weeklyRevenue = Number(weeklyRevenueSum._sum.totalAmount || 0);
 
-    // 4. Overall Seat Occupancy Percentage across all scheduled & completed trips
+    const monthlyRevenueSum = await prisma.booking.aggregate({
+      where: { bookingStatus: 'CONFIRMED', createdAt: { gte: monthAgo } },
+      _sum: { totalAmount: true },
+    });
+    const monthlyRevenue = Number(monthlyRevenueSum._sum.totalAmount || 0);
+
+    // 3. Trips real-time status lifecycle breakdown
     const allTrips = await prisma.trip.findMany({
       include: {
-        bus: { select: { totalCapacity: true } },
+        bus: { select: { id: true, busNumber: true, busType: true, totalCapacity: true } },
+        route: { select: { id: true, sourceCity: true, destinationCity: true, distanceKm: true } },
+        driver: { select: { id: true, fullName: true } },
+        cleaner: { select: { id: true, fullName: true } },
         bookings: {
           where: { bookingStatus: 'CONFIRMED' },
-          select: { passengers: { select: { id: true } } },
+          select: { totalAmount: true, passengers: { select: { id: true } } },
         },
       },
     });
 
+    let scheduledCount = 0;
+    let boardingCount = 0;
+    let inTransitCount = 0;
+    let completedCount = 0;
+    let cancelledCount = 0;
+
     let totalSeatsCapacity = 0;
     let totalConfirmedPassengers = 0;
 
+    const tripPerformance: Array<{
+      tripId: string;
+      routeName: string;
+      busNumber: string;
+      departureTime: Date;
+      status: string;
+      revenue: number;
+      passengers: number;
+      capacity: number;
+      occupancyPercentage: number;
+    }> = [];
+
     allTrips.forEach((t) => {
-      totalSeatsCapacity += t.bus.totalCapacity;
+      const status = getTripLifecycleStatus(t.departureTime, t.arrivalTime, t.status);
+      if (status === 'SCHEDULED') scheduledCount++;
+      else if (status === 'BOARDING') boardingCount++;
+      else if (status === 'IN_TRANSIT') inTransitCount++;
+      else if (status === 'COMPLETED') completedCount++;
+      else if (status === 'CANCELLED') cancelledCount++;
+
+      let tripRev = 0;
+      let tripPax = 0;
       t.bookings.forEach((b) => {
-        totalConfirmedPassengers += b.passengers.length;
+        tripRev += Number(b.totalAmount);
+        tripPax += b.passengers.length;
+      });
+
+      totalSeatsCapacity += t.bus.totalCapacity;
+      totalConfirmedPassengers += tripPax;
+
+      const occ = t.bus.totalCapacity > 0 ? Math.round((tripPax / t.bus.totalCapacity) * 100) : 0;
+      tripPerformance.push({
+        tripId: t.id,
+        routeName: `${t.route.sourceCity} ➔ ${t.route.destinationCity}`,
+        busNumber: t.bus.busNumber,
+        departureTime: t.departureTime,
+        status,
+        revenue: tripRev,
+        passengers: tripPax,
+        capacity: t.bus.totalCapacity,
+        occupancyPercentage: occ,
       });
     });
 
     const overallOccupancyPercentage =
-      totalSeatsCapacity > 0
-        ? Math.round((totalConfirmedPassengers / totalSeatsCapacity) * 100)
-        : 0;
+      totalSeatsCapacity > 0 ? Math.round((totalConfirmedPassengers / totalSeatsCapacity) * 100) : 0;
 
-    // 5. Revenue by Route
+    // 4. Route Performance
     const routesWithBookings = await prisma.route.findMany({
       include: {
         trips: {
@@ -76,6 +140,7 @@ export class AnalyticsService {
     const routePerformance = routesWithBookings.map((r) => {
       let routeRevenue = 0;
       let routeBookedPassengers = 0;
+      let routeCapacity = 0;
 
       r.trips.forEach((t) => {
         t.bookings.forEach((b) => {
@@ -94,58 +159,61 @@ export class AnalyticsService {
       };
     });
 
-    // Sort top performing routes by revenue
     routePerformance.sort((a, b) => b.totalRevenue - a.totalRevenue);
 
-    // 6. Occupancy Rate by Bus Type
-    const busesWithTrips = await prisma.bus.findMany({
-      include: {
-        trips: {
-          include: {
-            bookings: {
-              where: { bookingStatus: 'CONFIRMED' },
-              select: { passengers: { select: { id: true } } },
-            },
-          },
-        },
+    // 5. Fleet Utilization Metrics
+    const totalBuses = await prisma.bus.count();
+    const activeBusesWithTrips = await prisma.bus.count({
+      where: { trips: { some: { departureTime: { gte: now } } } },
+    });
+    const busUtilizationPercentage = totalBuses > 0 ? Math.round((activeBusesWithTrips / totalBuses) * 100) : 0;
+
+    // 6. Staff Trip Count
+    const driverTripStats = await prisma.driver.findMany({
+      select: {
+        id: true,
+        fullName: true,
+        _count: { select: { trips: true } },
       },
-    });
-
-    const busTypeStatsMap = new Map<string, { capacity: number; booked: number }>();
-
-    busesWithTrips.forEach((b) => {
-      const type = b.busType;
-      if (!busTypeStatsMap.has(type)) {
-        busTypeStatsMap.set(type, { capacity: 0, booked: 0 });
-      }
-
-      const stat = busTypeStatsMap.get(type)!;
-      b.trips.forEach((t) => {
-        stat.capacity += b.totalCapacity;
-        t.bookings.forEach((bk) => {
-          stat.booked += bk.passengers.length;
-        });
-      });
-    });
-
-    const busTypeOccupancy = Array.from(busTypeStatsMap.entries()).map(([busType, stat]) => {
-      const rate = stat.capacity > 0 ? Math.round((stat.booked / stat.capacity) * 100) : 0;
-      return {
-        busType,
-        totalCapacity: stat.capacity,
-        bookedPassengers: stat.booked,
-        occupancyRatePercentage: rate,
-      };
+      orderBy: { trips: { _count: 'desc' } },
+      take: 5,
     });
 
     return {
-      totalBookingsCount,
-      totalRevenue,
-      overallOccupancyPercentage,
-      totalConfirmedPassengers,
-      tripStatusCounts: statusMap,
+      operations: {
+        totalTrips: allTrips.length,
+        scheduledTrips: scheduledCount,
+        boardingTrips: boardingCount,
+        inTransitTrips: inTransitCount,
+        completedTrips: completedCount,
+        cancelledTrips: cancelledCount,
+      },
+      revenue: {
+        totalRevenue,
+        todayRevenue,
+        weeklyRevenue,
+        monthlyRevenue,
+      },
+      bookings: {
+        totalBookingsCount,
+        todayBookingsCount,
+        weeklyBookingsCount,
+        monthlyBookingsCount,
+      },
+      occupancy: {
+        overallOccupancyPercentage,
+        totalSeatsCapacity,
+        totalConfirmedPassengers,
+      },
+      fleet: {
+        totalBuses,
+        activeBusesWithTrips,
+        unassignedBuses: totalBuses - activeBusesWithTrips,
+        busUtilizationPercentage,
+      },
       routePerformance,
-      busTypeOccupancy,
+      topDrivers: driverTripStats.map((d) => ({ driverId: d.id, fullName: d.fullName, tripCount: d._count.trips })),
+      tripPerformance: tripPerformance.sort((a, b) => b.revenue - a.revenue).slice(0, 10),
     };
   }
 }

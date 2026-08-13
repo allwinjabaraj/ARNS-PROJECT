@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { LiveTrackingView } from '../components/tracking/LiveTrackingView';
+import { formatDateTimeIST } from '../utils/time.utils';
 import { Ticket, Calendar, ArrowRight, IndianRupee, Navigation, User, Edit3, XCircle } from 'lucide-react';
 
-interface PassengerProfileProps {
+export interface PassengerProfileProps {
   onViewTicket: (pnr: string) => void;
 }
 
@@ -146,7 +147,9 @@ export const PassengerProfile: React.FC<PassengerProfileProps> = ({ onViewTicket
       {/* Booking History Section */}
       <div>
         <h3 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: 4 }}>My E-Tickets & Journeys</h3>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', marginBottom: 16 }}>Manage confirmed bookings, track live bus simulation, or cancel tickets.</p>
+        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', marginBottom: 16 }}>
+          Manage confirmed bookings, inspect historical tickets, track live bus simulation, or cancel upcoming tickets.
+        </p>
 
         {loading ? (
           <p style={{ color: 'var(--color-text-muted)' }}>Loading booking history...</p>
@@ -160,6 +163,7 @@ export const PassengerProfile: React.FC<PassengerProfileProps> = ({ onViewTicket
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {bookings.map((b) => {
               const isCancelled = b.bookingStatus === 'CANCELLED';
+              const depDateStr = formatDateTimeIST(b.departureTime);
               const canCancel = !isCancelled && new Date() < new Date(b.departureTime);
 
               return (
@@ -168,7 +172,7 @@ export const PassengerProfile: React.FC<PassengerProfileProps> = ({ onViewTicket
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span className={isCancelled ? 'badge badge-rose' : 'badge badge-emerald'}>{b.pnr}</span>
                       <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <Calendar size={12} /> {new Date(b.departureTime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                        <Calendar size={12} /> {depDateStr}
                       </span>
                     </div>
                     <h4 style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: 6, display: 'flex', alignItems: 'center', gap: 8 }}>

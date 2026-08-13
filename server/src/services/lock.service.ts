@@ -1,5 +1,6 @@
 import { lockRepository } from '../repositories/lock.repository.js';
 import { prisma } from '../config/prisma.config.js';
+import { getCurrentDate, getTripLifecycleStatus } from '../utils/time.utils.js';
 
 export class LockService {
   /**
@@ -33,7 +34,14 @@ export class LockService {
       throw new Error('Trip not found');
     }
 
-    const now = new Date();
+    const now = getCurrentDate();
+    const lifecycleStatus = getTripLifecycleStatus(trip.departureTime, trip.arrivalTime, trip.status);
+
+    if (trip.status === 'CANCELLED' || trip.departureTime <= now) {
+      const err: any = new Error('This trip is no longer available for booking.');
+      err.code = 'TRIP_EXPIRED';
+      throw err;
+    }
 
     // 3. Fetch all confirmed bookings for this trip
     const confirmedBookings = await prisma.bookingPassenger.findMany({
@@ -95,6 +103,7 @@ export class LockService {
 
     return {
       tripId: trip.id,
+      lifecycleStatus,
       bus: {
         busNumber: trip.bus.busNumber,
         busType: trip.bus.busType,
@@ -122,6 +131,15 @@ export class LockService {
    * Lock seats for 10 minutes
    */
   async holdSeats(tripId: string, seatIds: string[], userId: string) {
+    const now = getCurrentDate();
+    const trip = await prisma.trip.findUnique({ where: { id: tripId }, select: { departureTime: true, status: true } });
+    if (!trip) throw new Error('Trip not found');
+    if (trip.status === 'CANCELLED' || trip.departureTime <= now) {
+      const err: any = new Error('This trip is no longer available for booking.');
+      err.code = 'TRIP_EXPIRED';
+      throw err;
+    }
+
     await lockRepository.deleteExpiredLocks();
     return lockRepository.holdSeatsAtomic(tripId, seatIds, userId);
   }

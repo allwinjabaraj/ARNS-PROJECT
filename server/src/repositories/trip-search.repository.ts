@@ -1,4 +1,5 @@
 import { prisma } from '../config/prisma.config.js';
+import { getCurrentDate } from '../utils/time.utils.js';
 
 export interface SearchQueryFilters {
   sourceCity?: string;
@@ -10,23 +11,29 @@ export interface SearchQueryFilters {
 
 export class TripSearchRepository {
   async searchTrips(filters: SearchQueryFilters) {
+    const now = getCurrentDate();
+
     const where: any = {
       status: 'SCHEDULED',
+      departureTime: {
+        gt: now, // Exclude past/departed trips
+      },
     };
 
     if (filters.sourceCity || filters.destinationCity) {
       where.route = {};
       if (filters.sourceCity) {
-        where.route.sourceCity = { contains: filters.sourceCity };
+        where.route.sourceCity = { contains: filters.sourceCity, mode: 'insensitive' };
       }
       if (filters.destinationCity) {
-        where.route.destinationCity = { contains: filters.destinationCity };
+        where.route.destinationCity = { contains: filters.destinationCity, mode: 'insensitive' };
       }
     }
 
     if (filters.startDate && filters.endDate) {
+      const effectiveStart = filters.startDate > now ? filters.startDate : now;
       where.departureTime = {
-        gte: filters.startDate,
+        gte: effectiveStart,
         lte: filters.endDate,
       };
     }
@@ -47,6 +54,7 @@ export class TripSearchRepository {
             busNumber: true,
             busType: true,
             totalCapacity: true,
+            layoutConfig: true,
             seats: { select: { id: true } },
           },
         },
@@ -61,7 +69,7 @@ export class TripSearchRepository {
           include: { passengers: { select: { seatId: true } } },
         },
         seatLocks: {
-          where: { expiresAt: { gt: new Date() } },
+          where: { expiresAt: { gt: now } },
           select: { seatId: true },
         },
       },

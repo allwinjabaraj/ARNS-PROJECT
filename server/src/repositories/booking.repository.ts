@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma.config.js';
 import { pnrService } from '../services/pnr.service.js';
 import { PassengerDetailInput } from '../models/booking.schema.js';
+import { getCurrentDate } from '../utils/time.utils.js';
 import crypto from 'crypto';
 
 export class BookingRepository {
@@ -17,9 +18,9 @@ export class BookingRepository {
   }) {
     return prisma.$transaction(
       async (tx) => {
-        const now = new Date();
+        const now = getCurrentDate();
 
-        // 1. Verify trip existence
+        // 1. Verify trip existence & time validity
         const trip = await tx.trip.findUnique({
           where: { id: data.tripId },
           include: {
@@ -33,7 +34,21 @@ export class BookingRepository {
           },
         });
 
-        if (!trip) throw new Error('Trip not found');
+        if (!trip) {
+          throw new Error('Trip not found');
+        }
+
+        if (trip.status === 'CANCELLED') {
+          const err: any = new Error('This trip has been cancelled and is no longer available for booking.');
+          err.code = 'TRIP_CANCELLED';
+          throw err;
+        }
+
+        if (trip.departureTime <= now) {
+          const err: any = new Error('This trip is no longer available for booking.');
+          err.code = 'TRIP_EXPIRED';
+          throw err;
+        }
 
         // 2. Verify boarding & dropping points belong to this route
         const validBoarding = trip.route.boardingPoints.some((b) => b.id === data.boardingPointId);
@@ -177,7 +192,7 @@ export class BookingRepository {
   }
 
   /**
-   * Get all bookings for a user
+   * Get all bookings for a user (historical bookings remain available)
    */
   async getUserBookings(userId: string) {
     return prisma.booking.findMany({

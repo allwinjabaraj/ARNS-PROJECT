@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../services/api';
-import { ArrowLeft, UserCheck, ShieldCheck, IndianRupee, AlertCircle, CreditCard } from 'lucide-react';
+import { ArrowLeft, UserCheck, AlertCircle, CreditCard } from 'lucide-react';
 
 interface CheckoutPageProps {
+  tripId?: string;
   tripData: any;
   selectedSeats: any[];
   boardingPointId: string;
@@ -19,40 +20,46 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   onBack,
   onBookingConfirmed,
 }) => {
-  // Passenger state per seat
-  const [passengers, setPassengers] = useState<
-    Array<{ seatId: string; seatNumber: string; passengerName: string; age: number; gender: 'MALE' | 'FEMALE' | 'OTHER' }>
-  >(
-    selectedSeats.map((s) => ({
-      seatId: s.id,
-      seatNumber: s.seatNumber,
+  const [passengers, setPassengers] = useState(
+    selectedSeats.map((seat) => ({
+      seatId: seat.id,
+      seatNumber: seat.seatNumber,
       passengerName: '',
       age: 25,
       gender: 'MALE',
     }))
   );
 
-  const [paymentSimulation, setPaymentSimulation] = useState<'SUCCESS' | 'FAILURE'>('SUCCESS');
+  const [paymentMethod, setPaymentMethod] = useState<'CARD' | 'UPI' | 'NET_BANKING'>('CARD');
+  const [cardHolder, setCardHolder] = useState('Sundar Raj');
+  const [cardNumber, setCardNumber] = useState('4111222233334444');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const totalAmount = selectedSeats.reduce((sum, s) => sum + s.price, 0);
-  const boardingObj = tripData.route.boardingPoints.find((b: any) => b.id === boardingPointId) || tripData.route.boardingPoints[0];
-  const droppingObj = tripData.route.droppingPoints.find((d: any) => d.id === droppingPointId) || tripData.route.droppingPoints[0];
+  const totalFare = selectedSeats.reduce((sum, s) => sum + s.price, 0);
 
-  const handleInputChange = (index: number, field: string, value: any) => {
-    const copy = [...passengers];
-    (copy[index] as any)[field] = value;
-    setPassengers(copy);
+  const handlePassengerChange = (index: number, field: string, value: any) => {
+    const updated = [...passengers];
+    updated[index] = { ...updated[index], [field]: value };
+    setPassengers(updated);
   };
 
-  const handleCompleteCheckout = async (e: React.FormEvent) => {
+  const handleConfirmCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+
+    // Validate passenger details
+    for (let i = 0; i < passengers.length; i++) {
+      if (!passengers[i].passengerName.trim()) {
+        setErrorMsg(`Please enter full name for passenger on Seat ${passengers[i].seatNumber}`);
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     const payload = {
-      tripId: tripData.tripId,
+      tripId: tripData.id || tripData.tripId,
       boardingPointId,
       droppingPointId,
       seatIds: selectedSeats.map((s) => s.id),
@@ -62,7 +69,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         age: Number(p.age),
         gender: p.gender,
       })),
-      paymentSimulation,
+      paymentSimulation: {
+        paymentMethod,
+        cardHolderName: cardHolder,
+        cardNumber,
+      },
     };
 
     const res = await apiRequest<any>('/bookings/checkout', {
@@ -75,161 +86,215 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     if (res.success && res.data) {
       onBookingConfirmed(res.data.pnr);
     } else {
-      setErrorMsg(res.message || 'Payment simulation failed. Transaction aborted.');
+      setErrorMsg(res.message || 'Checkout payment failed. Please try again.');
     }
   };
 
+  const boardingStop = tripData?.route?.boardingPoints?.find((b: any) => b.id === boardingPointId);
+  const droppingStop = tripData?.route?.droppingPoints?.find((d: any) => d.id === droppingPointId);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <button onClick={onBack} style={{ padding: 10, borderRadius: 10, background: 'var(--color-surface)', color: '#fff', border: '1px solid var(--color-surface-border)' }}>
-          <ArrowLeft size={20} />
-        </button>
-        <div>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>Checkout & Passenger Details</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>Fill in passenger information to issue confirmed PNR e-tickets.</p>
-        </div>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 900, margin: '0 auto' }}>
+      <button
+        onClick={onBack}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', width: 'fit-content' }}
+      >
+        <ArrowLeft size={16} /> Back to Seat Selection
+      </button>
 
-      {errorMsg && (
-        <div style={{ padding: 16, borderRadius: 12, background: 'rgba(244, 63, 94, 0.15)', border: '1px solid rgba(244, 63, 94, 0.3)', color: '#fb7185', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <AlertCircle size={20} />
-          <div>{errorMsg}</div>
-        </div>
-      )}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 24, alignItems: 'start' }}>
+        {/* Left Form Column */}
+        <form onSubmit={handleConfirmCheckout} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Passenger Information */}
+          <div className="glass-card" style={{ padding: 24 }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <UserCheck size={20} color="#3b82f6" /> Passenger Details ({selectedSeats.length})
+            </h3>
 
-      <form onSubmit={handleCompleteCheckout} style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 28, alignItems: 'start' }}>
-        {/* Left Column: Passenger Forms */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {passengers.map((p, idx) => (
-            <div key={p.seatId} className="glass-card" style={{ padding: 24 }}>
-              <h4 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <UserCheck size={18} color="#3b82f6" /> Passenger {idx + 1} - Seat <span className="badge badge-emerald">{p.seatNumber}</span>
-              </h4>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 16 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Full Name</label>
-                  <input
-                    required
-                    type="text"
-                    value={p.passengerName}
-                    onChange={(e) => handleInputChange(idx, 'passengerName', e.target.value)}
-                    placeholder="e.g. Rahul Sharma"
-                    style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Age</label>
-                  <input
-                    required
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={p.age}
-                    onChange={(e) => handleInputChange(idx, 'age', e.target.value)}
-                    style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Gender</label>
-                  <select
-                    value={p.gender}
-                    onChange={(e) => handleInputChange(idx, 'gender', e.target.value)}
-                    style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
-                  >
-                    <option value="MALE">Male</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                </div>
+            {errorMsg && (
+              <div style={{ padding: 12, borderRadius: 8, background: 'rgba(244,63,94,0.15)', color: '#fb7185', fontSize: '0.85rem', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <AlertCircle size={16} /> {errorMsg}
               </div>
-            </div>
-          ))}
+            )}
 
-          {/* Mock Payment Simulation Selector */}
-          <div className="glass-card" style={{ padding: 24, border: '1px solid var(--color-primary-glow)' }}>
-            <h4 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <CreditCard size={20} color="#8b5cf6" /> Mock Payment Gateway Simulation
-            </h4>
-            <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 16 }}>
-              Choose simulation behavior to verify server-side transaction success & rollback on failure.
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              {passengers.map((p, idx) => (
+                <div key={p.seatId} style={{ padding: 16, borderRadius: 12, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, fontWeight: 700, color: '#3b82f6' }}>
+                    <span>Passenger #{idx + 1}</span>
+                    <span className="badge badge-emerald">Seat {p.seatNumber}</span>
+                  </div>
 
-            <div style={{ display: 'flex', gap: 16 }}>
-              <label style={{
-                flex: 1, padding: 14, borderRadius: 10, border: `2px solid ${paymentSimulation === 'SUCCESS' ? '#10b981' : 'var(--color-surface-border)'}`,
-                background: paymentSimulation === 'SUCCESS' ? 'rgba(16, 185, 129, 0.1)' : 'var(--color-surface)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10
-              }}>
-                <input type="radio" name="mockPayment" checked={paymentSimulation === 'SUCCESS'} onChange={() => setPaymentSimulation('SUCCESS')} />
-                <div>
-                  <div style={{ fontWeight: 700, color: '#34d399', fontSize: '0.9rem' }}>Simulate Success</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-dim)' }}>Issue PNR & confirm ticket</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Full Name</label>
+                      <input
+                        required
+                        type="text"
+                        value={p.passengerName}
+                        onChange={(e) => handlePassengerChange(idx, 'passengerName', e.target.value)}
+                        placeholder="e.g. Sundar Raj"
+                        style={{ width: '100%', padding: 10, borderRadius: 8, background: 'rgba(15,23,42,0.6)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Age</label>
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        max={120}
+                        value={p.age}
+                        onChange={(e) => handlePassengerChange(idx, 'age', e.target.value)}
+                        style={{ width: '100%', padding: 10, borderRadius: 8, background: 'rgba(15,23,42,0.6)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Gender</label>
+                      <select
+                        value={p.gender}
+                        onChange={(e) => handlePassengerChange(idx, 'gender', e.target.value)}
+                        style={{ width: '100%', padding: 10, borderRadius: 8, background: 'rgba(15,23,42,0.6)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      >
+                        <option value="MALE">Male</option>
+                        <option value="FEMALE">Female</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-              </label>
-
-              <label style={{
-                flex: 1, padding: 14, borderRadius: 10, border: `2px solid ${paymentSimulation === 'FAILURE' ? '#f43f5e' : 'var(--color-surface-border)'}`,
-                background: paymentSimulation === 'FAILURE' ? 'rgba(244, 63, 94, 0.1)' : 'var(--color-surface)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10
-              }}>
-                <input type="radio" name="mockPayment" checked={paymentSimulation === 'FAILURE'} onChange={() => setPaymentSimulation('FAILURE')} />
-                <div>
-                  <div style={{ fontWeight: 700, color: '#fb7185', fontSize: '0.9rem' }}>Simulate Decline</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-dim)' }}>Test failure rollback</div>
-                </div>
-              </label>
+              ))}
             </div>
           </div>
-        </div>
 
-        {/* Right Column: Fare & Stop Breakdown */}
-        <div className="glass-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, borderBottom: '1px solid var(--color-surface-border)', paddingBottom: 12 }}>
-            Fare Breakdown
-          </h3>
+          {/* Payment Method */}
+          <div className="glass-card" style={{ padding: 24 }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CreditCard size={20} color="#10b981" /> Instant Mock Payment Gateway
+            </h3>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('CARD')}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: `2px solid ${paymentMethod === 'CARD' ? '#3b82f6' : 'var(--color-surface-border)'}`,
+                  background: paymentMethod === 'CARD' ? 'rgba(59,130,246,0.15)' : 'transparent',
+                  color: '#fff',
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                }}
+              >
+                Credit / Debit Card
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('UPI')}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: `2px solid ${paymentMethod === 'UPI' ? '#3b82f6' : 'var(--color-surface-border)'}`,
+                  background: paymentMethod === 'UPI' ? 'rgba(59,130,246,0.15)' : 'transparent',
+                  color: '#fff',
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                }}
+              >
+                GPay / PhonePe UPI
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('NET_BANKING')}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: `2px solid ${paymentMethod === 'NET_BANKING' ? '#3b82f6' : 'var(--color-surface-border)'}`,
+                  background: paymentMethod === 'NET_BANKING' ? 'rgba(59,130,246,0.15)' : 'transparent',
+                  color: '#fff',
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                }}
+              >
+                Net Banking
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Card Holder Name</label>
+                <input
+                  type="text"
+                  value={cardHolder}
+                  onChange={(e) => setCardHolder(e.target.value)}
+                  style={{ width: '100%', padding: 10, borderRadius: 8, background: 'rgba(15,23,42,0.6)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Card Number (Demo Mock)</label>
+                <input
+                  type="text"
+                  value={cardNumber}
+                  onChange={(e) => setCardNumber(e.target.value)}
+                  style={{ width: '100%', padding: 10, borderRadius: 8, background: 'rgba(15,23,42,0.6)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                />
+              </div>
+            </div>
+
+            <button
+              disabled={isSubmitting}
+              type="submit"
+              className="btn-primary"
+              style={{ width: '100%', justifyContent: 'center', padding: 14, fontSize: '1rem', marginTop: 20 }}
+            >
+              {isSubmitting ? 'Processing Payment...' : `Pay ₹ ${totalFare.toLocaleString('en-IN')} & Confirm Ticket`}
+            </button>
+          </div>
+        </form>
+
+        {/* Right Summary Sidebar */}
+        <div className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <h4 style={{ fontSize: '1.1rem', fontWeight: 700, borderBottom: '1px solid var(--color-surface-border)', paddingBottom: 12 }}>
+            Booking Summary
+          </h4>
 
           <div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Selected Route</div>
-            <div style={{ fontWeight: 700, fontSize: '1rem', marginTop: 2 }}>{tripData.route.sourceCity} ➔ {tripData.route.destinationCity}</div>
+            <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Route</span>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem', marginTop: 2 }}>
+              {tripData?.route?.sourceCity} ➔ {tripData?.route?.destinationCity}
+            </div>
           </div>
 
-          <div style={{ fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--color-surface)', padding: 12, borderRadius: 8 }}>
-            <div><strong>Boarding:</strong> {boardingObj?.stopName} ({boardingObj?.landmark || 'Main Gate'})</div>
-            <div><strong>Dropping:</strong> {droppingObj?.stopName} ({droppingObj?.landmark || 'Main Gate'})</div>
+          <div>
+            <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Bus Fleet</span>
+            <div style={{ fontWeight: 600 }}>
+              {tripData?.bus?.busNumber} ({tripData?.bus?.busType?.replace(/_/g, ' ')})
+            </div>
           </div>
 
-          <div style={{ borderTop: '1px solid var(--color-surface-border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {selectedSeats.map((s) => (
-              <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-                <span>Seat {s.seatNumber} ({s.seatType.replace(/_/g, ' ')})</span>
-                <span style={{ color: '#fff', fontWeight: 600 }}>₹{s.price}</span>
-              </div>
-            ))}
+          <div>
+            <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Boarding Stop</span>
+            <div style={{ fontWeight: 600 }}>{boardingStop?.stopName || 'Main Station'}</div>
           </div>
 
-          <div style={{ borderTop: '1px solid var(--color-surface-border)', paddingTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '1.1rem', fontWeight: 700 }}>Total Payable</span>
-            <span style={{ fontSize: '1.8rem', fontWeight: 800, color: '#34d399', display: 'flex', alignItems: 'center' }}>
-              <IndianRupee size={22} /> {totalAmount}
-            </span>
+          <div>
+            <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Dropping Stop</span>
+            <div style={{ fontWeight: 600 }}>{droppingStop?.stopName || 'City Destination'}</div>
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="btn-primary"
-            style={{ width: '100%', justifyContent: 'center', height: 48, marginTop: 8 }}
-          >
-            {isSubmitting ? 'Processing Transaction...' : `Pay ₹${totalAmount} & Issue PNR`}
-          </button>
-
-          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-dim)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-            <ShieldCheck size={14} color="#34d399" /> Server-side fare recalculation & validation
+          <div style={{ borderTop: '1px dashed var(--color-surface-border)', paddingTop: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <span style={{ color: 'var(--color-text-muted)' }}>Selected Seats ({selectedSeats.length})</span>
+              <span style={{ fontWeight: 700 }}>{selectedSeats.map((s) => s.seatNumber).join(', ')}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.2rem', fontWeight: 900, color: '#34d399', marginTop: 12 }}>
+              <span>Total Payable</span>
+              <span>₹ {totalFare.toLocaleString('en-IN')}</span>
+            </div>
           </div>
         </div>
-      </form>
+      </div>
     </div>
   );
 };

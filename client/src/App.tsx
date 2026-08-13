@@ -7,7 +7,8 @@ import { SeatSelectionPageWithProceed } from './pages/SeatSelectionPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { TicketViewPage } from './pages/TicketViewPage';
 import { PassengerProfile } from './pages/PassengerProfile';
-import { Bus, Shield, User as UserIcon, LogOut, Lock, Sparkles, Ticket, ShieldCheck } from 'lucide-react';
+import { LiveClock } from './components/common/LiveClock';
+import { Bus, Shield, User as UserIcon, LogOut, Ticket, ShieldCheck } from 'lucide-react';
 
 export const App: React.FC = () => {
   const { user, isAuthenticated, isLoading, login, logout } = useAuth();
@@ -59,7 +60,6 @@ export const App: React.FC = () => {
     setSuccessMsg('');
     setIsSubmitting(true);
 
-    // Public registration always creates a PASSENGER account
     const res = await apiRequest('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ fullName, email, phone, password }),
@@ -101,213 +101,158 @@ export const App: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-bg)' }}>
-        <div style={{ textAlign: 'center' }}>
-          <Bus size={48} color="#3b82f6" style={{ animation: 'bounce 1s infinite' }} />
-          <p style={{ marginTop: 16, color: 'var(--color-text-muted)', fontSize: '1rem' }}>Loading ARNS Travels System...</p>
-        </div>
+      <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: 'var(--color-bg)' }}>
+        <p style={{ color: 'var(--color-text-muted)' }}>Verifying production session...</p>
       </div>
     );
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--color-bg)' }}>
-      {/* Header */}
-      <header style={{
-        padding: '16px 32px',
-        borderBottom: '1px solid var(--color-surface-border)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        background: 'rgba(19, 25, 39, 0.9)',
-        backdropFilter: 'blur(12px)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 100
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }} onClick={() => { setCurrentView('search'); setSelectedTripId(null); }}>
-          <div style={{
-            background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
-            padding: 10,
-            borderRadius: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 4px 14px rgba(59, 130, 246, 0.4)'
-          }}>
-            <Bus size={24} color="#ffffff" />
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      {/* Global Top Header Bar */}
+      <header
+        style={{
+          borderBottom: '1px solid var(--color-surface-border)',
+          background: 'rgba(15, 23, 42, 0.85)',
+          backdropFilter: 'blur(12px)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 100,
+          padding: '16px 32px'
+        }}
+      >
+        <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          {/* Brand Logo */}
+          <div
+            onClick={() => { setCurrentView('search'); setSelectedTripId(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}
+          >
+            <div style={{
+              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
+              padding: 10,
+              borderRadius: 12,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 14px rgba(59, 130, 246, 0.4)'
+            }}>
+              <Bus size={24} color="#ffffff" />
+            </div>
+            <div>
+              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, background: 'linear-gradient(to right, #ffffff, #94a3b8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                ARNS Travels
+              </h1>
+              <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>Production Bus Booking Platform</span>
+            </div>
           </div>
-          <div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, background: 'linear-gradient(to right, #ffffff, #94a3b8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              ARNS Travels
-            </h1>
-            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>Production Bus Booking Platform</span>
+
+          {/* Center/Right Control Section with Live Clock */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <LiveClock />
+
+            {isAuthenticated && user ? (
+              <>
+                {user.role === 'PASSENGER' && (
+                  <button
+                    onClick={() => setCurrentView('my-bookings')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 16px',
+                      borderRadius: 8,
+                      background: 'rgba(59, 130, 246, 0.15)',
+                      color: '#3b82f6',
+                      border: '1px solid rgba(59, 130, 246, 0.3)',
+                      fontSize: '0.85rem',
+                      fontWeight: 600
+                    }}
+                  >
+                    <Ticket size={16} /> My Bookings
+                  </button>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--color-surface)', padding: '6px 14px', borderRadius: 20, border: '1px solid var(--color-surface-border)' }}>
+                  {user.role === 'SUPER_ADMIN' ? (
+                    <ShieldCheck size={16} color="#8b5cf6" />
+                  ) : user.role === 'ADMIN' ? (
+                    <Shield size={16} color="#3b82f6" />
+                  ) : (
+                    <UserIcon size={16} color="#10b981" />
+                  )}
+                  <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{user.fullName}</span>
+                  <span className={user.role === 'SUPER_ADMIN' ? 'badge badge-rose' : user.role === 'ADMIN' ? 'badge badge-amber' : 'badge badge-emerald'}>
+                    {user.role}
+                  </span>
+                </div>
+
+                <button
+                  onClick={() => { setCurrentView('search'); setSelectedTripId(null); logout(); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 16px',
+                    borderRadius: 8,
+                    background: 'rgba(244, 63, 94, 0.1)',
+                    color: '#fb7185',
+                    border: '1px solid rgba(244, 63, 94, 0.2)',
+                    fontSize: '0.85rem',
+                    fontWeight: 600
+                  }}
+                >
+                  <LogOut size={16} /> Logout
+                </button>
+              </>
+            ) : (
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={() => setActiveTab('login')}
+                  style={{
+                    padding: '8px 18px',
+                    borderRadius: 8,
+                    background: activeTab === 'login' ? 'var(--color-primary)' : 'transparent',
+                    color: '#ffffff',
+                    fontWeight: 600,
+                    fontSize: '0.9rem'
+                  }}
+                >
+                  Sign In
+                </button>
+                <button
+                  onClick={() => setActiveTab('register')}
+                  style={{
+                    padding: '8px 18px',
+                    borderRadius: 8,
+                    background: activeTab === 'register' ? 'var(--color-primary)' : 'transparent',
+                    color: '#ffffff',
+                    fontWeight: 600,
+                    fontSize: '0.9rem'
+                  }}
+                >
+                  Register
+                </button>
+              </div>
+            )}
           </div>
         </div>
-
-        {isAuthenticated && user ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {user.role === 'PASSENGER' && (
-              <button
-                onClick={() => setCurrentView('my-bookings')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  background: 'rgba(59, 130, 246, 0.15)',
-                  color: '#3b82f6',
-                  border: '1px solid rgba(59, 130, 246, 0.3)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600
-                }}
-              >
-                <Ticket size={16} /> My Bookings
-              </button>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--color-surface)', padding: '6px 14px', borderRadius: 20, border: '1px solid var(--color-surface-border)' }}>
-              {user.role === 'SUPER_ADMIN' ? (
-                <ShieldCheck size={16} color="#8b5cf6" />
-              ) : user.role === 'ADMIN' ? (
-                <Shield size={16} color="#3b82f6" />
-              ) : (
-                <UserIcon size={16} color="#10b981" />
-              )}
-              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{user.fullName}</span>
-              <span className={user.role === 'SUPER_ADMIN' ? 'badge badge-rose' : user.role === 'ADMIN' ? 'badge badge-amber' : 'badge badge-emerald'}>
-                {user.role}
-              </span>
-            </div>
-
-            <button
-              onClick={() => { setCurrentView('search'); setSelectedTripId(null); logout(); }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 16px',
-                borderRadius: 8,
-                background: 'rgba(244, 63, 94, 0.1)',
-                color: '#fb7185',
-                border: '1px solid rgba(244, 63, 94, 0.2)',
-                fontSize: '0.85rem',
-                fontWeight: 600
-              }}
-            >
-              <LogOut size={16} /> Logout
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              onClick={() => setActiveTab('login')}
-              style={{
-                padding: '8px 18px',
-                borderRadius: 8,
-                background: activeTab === 'login' ? 'var(--color-primary)' : 'transparent',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.9rem'
-              }}
-            >
-              Sign In
-            </button>
-            <button
-              onClick={() => setActiveTab('register')}
-              style={{
-                padding: '8px 18px',
-                borderRadius: 8,
-                background: activeTab === 'register' ? 'var(--color-primary)' : 'rgba(255,255,255,0.05)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.9rem'
-              }}
-            >
-              Register
-            </button>
-          </div>
-        )}
       </header>
 
-      {/* Main Body */}
-      <main style={{ flex: 1, padding: '40px 24px', maxWidth: 1200, margin: '0 auto', width: '100%' }}>
-        {isAuthenticated && user ? (
-          isAdminUser ? (
-            <AdminDashboard />
-          ) : currentView === 'my-bookings' ? (
-            <PassengerProfile onViewTicket={(pnr) => { setConfirmedPnr(pnr); setCurrentView('ticket'); }} />
-          ) : currentView === 'ticket' && confirmedPnr ? (
-            <TicketViewPage pnr={confirmedPnr} onBackToHome={() => { setCurrentView('search'); setSelectedTripId(null); }} />
-          ) : currentView === 'checkout' && tempTripData ? (
-            <CheckoutPage
-              tripData={tempTripData}
-              selectedSeats={selectedSeats}
-              boardingPointId={selectedBoardingId}
-              droppingPointId={selectedDroppingId}
-              onBack={() => setCurrentView('seat-selection')}
-              onBookingConfirmed={handleBookingConfirmed}
-            />
-          ) : currentView === 'seat-selection' && selectedTripId ? (
-            <SeatSelectionPageWithProceed
-              tripId={selectedTripId}
-              onBack={() => setCurrentView('search')}
-              onProceedToCheckout={handleProceedToCheckout}
-            />
-          ) : (
-            <SearchResults onSelectTrip={handleSelectTrip} />
-          )
-        ) : currentView === 'ticket' && confirmedPnr ? (
-          <TicketViewPage pnr={confirmedPnr} onBackToHome={() => { setCurrentView('search'); setSelectedTripId(null); }} />
+      {/* Main View Container */}
+      <main style={{ flex: 1, maxWidth: 1280, width: '100%', margin: '0 auto', padding: '32px 24px' }}>
+        {isAdminUser ? (
+          <AdminDashboard />
         ) : (
-          <div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 40, alignItems: 'center', marginBottom: 40 }}>
-              {/* Hero Banner */}
-              <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 20, background: 'rgba(139, 92, 246, 0.15)', border: '1px solid rgba(139, 92, 246, 0.3)', marginBottom: 20 }}>
-                  <Sparkles size={16} color="#a78bfa" />
-                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#c4b5fd' }}>Clean Architecture & Hardened Security</span>
-                </div>
-                <h2 style={{ fontSize: '2.8rem', fontWeight: 800, lineHeight: 1.15, marginBottom: 20 }}>
-                  Book E-Tickets with <span style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>ARNS Travels</span>
-                </h2>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '1.05rem' }}>
-                  Real-time seat locking, instant mock payment, scannable QR ticket, downloadable PDF boarding pass, and strict RBAC authorization.
-                </p>
-              </div>
-
-              {/* Auth Form Card */}
-              <div className="glass-card" style={{ padding: 32 }}>
-                <div style={{ display: 'flex', borderBottom: '1px solid var(--color-surface-border)', marginBottom: 24 }}>
-                  <button
-                    onClick={() => setActiveTab('login')}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      textAlign: 'center',
-                      fontWeight: 600,
-                      fontSize: '1rem',
-                      color: activeTab === 'login' ? '#ffffff' : 'var(--color-text-muted)',
-                      borderBottom: activeTab === 'login' ? '2px solid var(--color-primary)' : 'none'
-                    }}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('register')}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      textAlign: 'center',
-                      fontWeight: 600,
-                      fontSize: '1rem',
-                      color: activeTab === 'register' ? '#ffffff' : 'var(--color-text-muted)',
-                      borderBottom: activeTab === 'register' ? '2px solid var(--color-primary)' : 'none'
-                    }}
-                  >
-                    Register
-                  </button>
+          <>
+            {!isAuthenticated && (
+              <div className="glass-card" style={{ maxWidth: 440, margin: '0 auto 40px', padding: 32 }}>
+                <div style={{ textAlign: 'center', marginBottom: 24 }}>
+                  <h3 style={{ fontSize: '1.4rem', fontWeight: 700 }}>
+                    {activeTab === 'login' ? 'Welcome Back to ARNS Travels' : 'Create Passenger Account'}
+                  </h3>
+                  <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', marginTop: 4 }}>
+                    {activeTab === 'login' ? 'Sign in to access your e-tickets & manage bookings' : 'Register to book seats on express & luxury bus routes'}
+                  </p>
                 </div>
 
                 {errorMsg && (
@@ -315,7 +260,6 @@ export const App: React.FC = () => {
                     {errorMsg}
                   </div>
                 )}
-
                 {successMsg && (
                   <div style={{ padding: 12, borderRadius: 8, background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#34d399', fontSize: '0.85rem', marginBottom: 16 }}>
                     {successMsg}
@@ -325,81 +269,133 @@ export const App: React.FC = () => {
                 {activeTab === 'login' ? (
                   <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6, color: 'var(--color-text-muted)' }}>Email Address / Admin User ID</label>
+                      <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Email Address</label>
                       <input
-                        type="email"
                         required
+                        type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="passenger@arns.com or admin@arns.com"
-                        style={{ width: '100%', padding: '12px 16px', borderRadius: 10, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#ffffff', fontSize: '0.95rem', outline: 'none' }}
+                        placeholder="passenger@arns.com"
+                        style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
                       />
                     </div>
-
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6, color: 'var(--color-text-muted)' }}>Password</label>
+                      <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Password</label>
                       <input
-                        type="password"
                         required
+                        type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        style={{ width: '100%', padding: '12px 16px', borderRadius: 10, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#ffffff', fontSize: '0.95rem', outline: 'none' }}
+                        style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
                       />
                     </div>
-
-                    <button type="submit" disabled={isSubmitting} className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>
-                      <Lock size={18} /> {isSubmitting ? 'Signing in...' : 'Sign In'}
+                    <button
+                      disabled={isSubmitting}
+                      type="submit"
+                      className="btn-primary"
+                      style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
+                    >
+                      {isSubmitting ? 'Authenticating...' : 'Sign In'}
                     </button>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: 8 }}>
+                      <span>Demo Super Admin: admin@arns.com</span>
+                      <span>Demo Ops: ops_admin@arns.com</span>
+                    </div>
                   </form>
                 ) : (
                   <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6, color: 'var(--color-text-muted)' }}>Full Name</label>
-                      <input type="text" required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="John Doe" style={{ width: '100%', padding: '12px 16px', borderRadius: 10, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#ffffff', fontSize: '0.95rem', outline: 'none' }} />
+                      <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Full Name</label>
+                      <input
+                        required
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Sundar Raj"
+                        style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      />
                     </div>
-
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6, color: 'var(--color-text-muted)' }}>Email Address</label>
-                      <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="john@example.com" style={{ width: '100%', padding: '12px 16px', borderRadius: 10, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#ffffff', fontSize: '0.95rem', outline: 'none' }} />
+                      <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Email Address</label>
+                      <input
+                        required
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="sundar@example.com"
+                        style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      />
                     </div>
-
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6, color: 'var(--color-text-muted)' }}>Phone Number (10 Digits)</label>
-                      <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="9876543210" style={{ width: '100%', padding: '12px 16px', borderRadius: 10, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#ffffff', fontSize: '0.95rem', outline: 'none' }} />
+                      <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Phone Number</label>
+                      <input
+                        required
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="9876543210"
+                        style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      />
                     </div>
-
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: 6, color: 'var(--color-text-muted)' }}>Password</label>
-                      <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" style={{ width: '100%', padding: '12px 16px', borderRadius: 10, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#ffffff', fontSize: '0.95rem', outline: 'none' }} />
+                      <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: 4 }}>Password</label>
+                      <input
+                        required
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        style={{ width: '100%', padding: 12, borderRadius: 8, background: 'var(--color-surface)', border: '1px solid var(--color-surface-border)', color: '#fff' }}
+                      />
                     </div>
-
-                    <button type="submit" disabled={isSubmitting} className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>
-                      <UserIcon size={18} /> {isSubmitting ? 'Creating Account...' : 'Create Account'}
+                    <button
+                      disabled={isSubmitting}
+                      type="submit"
+                      className="btn-primary"
+                      style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
+                    >
+                      {isSubmitting ? 'Creating Account...' : 'Register Passenger Account'}
                     </button>
                   </form>
                 )}
               </div>
-            </div>
+            )}
 
-            {/* Public Trip Search Section */}
-            {currentView === 'seat-selection' && selectedTripId ? (
+            {currentView === 'search' && <SearchResults onSelectTrip={handleSelectTrip} />}
+            {currentView === 'seat-selection' && selectedTripId && (
               <SeatSelectionPageWithProceed
                 tripId={selectedTripId}
-                onBack={() => setCurrentView('search')}
                 onProceedToCheckout={handleProceedToCheckout}
+                onBack={() => setCurrentView('search')}
               />
-            ) : (
-              <SearchResults onSelectTrip={handleSelectTrip} />
             )}
-          </div>
+            {currentView === 'checkout' && selectedTripId && (
+              <CheckoutPage
+                tripId={selectedTripId}
+                selectedSeats={selectedSeats}
+                boardingPointId={selectedBoardingId}
+                droppingPointId={selectedDroppingId}
+                tripData={tempTripData}
+                onBookingConfirmed={handleBookingConfirmed}
+                onBack={() => setCurrentView('seat-selection')}
+              />
+            )}
+            {currentView === 'ticket' && confirmedPnr && (
+              <TicketViewPage
+                pnr={confirmedPnr}
+                onBackToSearch={() => { setCurrentView('search'); setConfirmedPnr(null); }}
+              />
+            )}
+            {currentView === 'my-bookings' && (
+              <PassengerProfile
+                onViewTicket={(pnr: string) => { setConfirmedPnr(pnr); setCurrentView('ticket'); }}
+              />
+            )}
+          </>
         )}
       </main>
-
-      {/* Footer */}
-      <footer style={{ padding: '24px 32px', textAlign: 'center', borderTop: '1px solid var(--color-surface-border)', color: 'var(--color-text-dim)', fontSize: '0.85rem' }}>
-        © 2026 ARNS Travels. All Rights Reserved. Clean Architecture & Hardened Role Architecture.
-      </footer>
     </div>
   );
 };

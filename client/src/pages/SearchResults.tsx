@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../services/api';
+import { formatTimeIST, formatDateIST, formatDuration } from '../utils/time.utils';
 import { Bus, MapPin, Calendar, Clock, ArrowRight, IndianRupee, Filter, Search } from 'lucide-react';
 
 interface TripItem {
@@ -159,20 +160,22 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ onSelectTrip }) =>
         {/* Trips List */}
         <div>
           {loading ? (
-            <p style={{ color: 'var(--color-text-muted)' }}>Searching for scheduled departures...</p>
+            <p style={{ color: 'var(--color-text-muted)' }}>Searching for active scheduled departures...</p>
           ) : error ? (
             <div className="glass-card" style={{ padding: 40, textAlign: 'center', color: '#fb7185' }}>{error}</div>
           ) : trips.length === 0 ? (
             <div className="glass-card" style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)' }}>
-              No bus departures found matching your search parameters.
+              No available bus departures found matching your search parameters.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {trips.map((t) => {
-                const dep = new Date(t.departureTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-                const arr = new Date(t.arrivalTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-                const hours = Math.floor(t.durationMinutes / 60);
-                const mins = t.durationMinutes % 60;
+                const depTimeStr = formatTimeIST(t.departureTime);
+                const depDateStr = formatDateIST(t.departureTime);
+                const arrTimeStr = formatTimeIST(t.arrivalTime);
+                const arrDateStr = formatDateIST(t.arrivalTime);
+                const isNextDay = depDateStr !== arrDateStr;
+                const durationStr = formatDuration(t.durationMinutes);
 
                 return (
                   <div key={t.id} className="glass-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -194,13 +197,14 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ onSelectTrip }) =>
 
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--color-surface-border)', borderBottom: '1px solid var(--color-surface-border)', padding: '16px 0' }}>
                       <div>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 800 }}>{dep}</div>
-                        <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>{t.route.sourceCity}</div>
+                        <div style={{ fontSize: '1.3rem', fontWeight: 800 }}>{depTimeStr}</div>
+                        <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{depDateStr}</div>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>{t.route.sourceCity}</div>
                       </div>
 
                       <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
                         <span style={{ fontSize: '0.75rem', color: 'var(--color-text-dim)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Clock size={12} /> {hours}h {mins}m
+                          <Clock size={12} /> {durationStr}
                         </span>
                         <div style={{ width: 100, height: 2, background: 'var(--color-primary)', position: 'relative' }}>
                           <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff', position: 'absolute', top: -2, right: 0 }} />
@@ -208,8 +212,16 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ onSelectTrip }) =>
                       </div>
 
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 800 }}>{arr}</div>
-                        <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>{t.route.destinationCity}</div>
+                        <div style={{ fontSize: '1.3rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end' }}>
+                          {arrTimeStr}
+                          {isNextDay && (
+                            <span style={{ fontSize: '0.65rem', padding: '2px 6px', borderRadius: 4, background: 'rgba(139,92,246,0.2)', color: '#c4b5fd', border: '1px solid rgba(139,92,246,0.4)', fontWeight: 700 }}>
+                              +1 DAY
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{arrDateStr}</div>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>{t.route.destinationCity}</div>
                       </div>
 
                       <div style={{ textAlign: 'right' }}>

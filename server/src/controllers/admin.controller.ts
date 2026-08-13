@@ -190,6 +190,24 @@ export class AdminController {
       next(error);
     }
   }
+
+  // --- TRAVEL HISTORY ---
+  async getTravelHistory(req: Request, res: Response, next: NextFunction) {
+    try {
+      const filters = {
+        startDate: req.query.startDate as string,
+        endDate: req.query.endDate as string,
+        status: req.query.status as string,
+        search: req.query.search as string,
+        busType: req.query.busType as string,
+        occupancyFilter: req.query.occupancyFilter as string,
+      };
+      const history = await tripService.getTravelHistory(filters);
+      sendSuccess(res, 'Travel history records retrieved successfully', history);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export const adminController = new AdminController();

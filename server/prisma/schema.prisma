@@ -71,6 +71,18 @@ model Bus {
   @@map("buses")
 }
 
+model BusLayoutTemplate {
+  id            String   @id @default(uuid())
+  name          String   @unique
+  busType       String   // SEATER | SLEEPER | AC_SEATER | AC_SLEEPER | LUXURY_MULTI_AXLE
+  totalCapacity Int
+  layoutConfig  String   // JSON string representing layout grid specs
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("bus_layout_templates")
+}
+
 model Seat {
   id              String   @id @default(uuid())
   busId           String
@@ -152,6 +164,13 @@ model Trip {
   seatLocks       SeatLock[]
   bookings        Booking[]
 
+  @@index([departureTime])
+  @@index([arrivalTime])
+  @@index([status])
+  @@index([routeId])
+  @@index([busId])
+  @@index([driverId])
+  @@index([cleanerId])
   @@map("trips")
 }
 
@@ -191,6 +210,10 @@ model Booking {
   passengers      BookingPassenger[]
   payment         Payment?
 
+  @@index([userId])
+  @@index([tripId])
+  @@index([createdAt])
+  @@index([bookingStatus])
   @@map("bookings")
 }
 

@@ -21,6 +21,9 @@ const router = Router();
 // Protect ALL operational admin routes with Auth + ADMIN/SUPER_ADMIN RBAC
 router.use(authenticateToken, requireRole('ADMIN', 'SUPER_ADMIN'));
 
+// --- Travel History ---
+router.get('/travel-history', (req, res, next) => adminController.getTravelHistory(req, res, next));
+
 // --- Drivers ---
 router.get('/drivers', (req, res, next) => adminController.getDrivers(req, res, next));
 router.post('/drivers', validateRequest(createDriverSchema), (req, res, next) =>
